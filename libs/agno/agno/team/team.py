@@ -185,6 +185,12 @@ class Team:
     # If True, add the tools available to team members to the context
     add_member_tools_to_context: bool = True
 
+    # Controls how deep to traverse subteams when generating member system messages.
+    # 0 or -1: Unlimited depth (traverse all subteams recursively)
+    # 1: Only direct members (no subteam traversal)  
+    # 2+: Traverse up to specified depth levels
+    member_discovery_depth: int = 0
+
     # Provide the system message as a string or function
     system_message: Optional[Union[str, Callable, Message]] = None
     # Role for the system message
@@ -4224,7 +4230,7 @@ class Team:
                     func._audios = joint_audios
                     func._videos = joint_videos
 
-    def get_members_system_message_content(self, indent: int = 0) -> str:
+    def get_members_system_message_content(self, indent: int = 0, team_members_discovery_depth: int = 0) -> str:
         system_message_content = ""
         for idx, member in enumerate(self.members):
             url_safe_member_id = get_member_id(member)
@@ -4233,7 +4239,8 @@ class Team:
                 system_message_content += f"{indent * ' '} - Team: {member.name}\n"
                 system_message_content += f"{indent * ' '} - ID: {url_safe_member_id}\n"
                 if member.members is not None:
-                    system_message_content += member.get_members_system_message_content(indent=indent + 2)
+                    if self.member_discovery_depth <= 0 or team_members_discovery_depth < self.member_discovery_depth:
+                        system_message_content += member.get_members_system_message_content(indent=indent + 2, team_members_discovery_depth=team_members_discovery_depth + 1)
             else:
                 system_message_content += f"{indent * ' '} - Agent {idx + 1}:\n"
                 if url_safe_member_id is not None:

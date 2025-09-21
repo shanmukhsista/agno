@@ -98,3 +98,35 @@ def test_set_id_auto_generated():
     team.set_id()
     assert team.id is not None
     assert is_valid_uuid(team.id)
+
+
+def test_member_discovery_depth():
+    """Test member_discovery_depth functionality for controlling subteam traversal."""
+    
+    # Create nested team structure
+    sub_agent = Agent(name="Sub Agent", model=OpenAIChat("gpt-4o"), role="Sub agent")
+    subteam = Team(name="Sub Team", model=OpenAIChat("gpt-4o"), members=[sub_agent])
+    
+    main_agent = Agent(name="Main Agent", model=OpenAIChat("gpt-4o"), role="Main agent")
+    main_team = Team(name="Main Team", model=OpenAIChat("gpt-4o"), members=[main_agent, subteam])
+    
+    # Test unlimited depth (default behavior)
+    main_team.member_discovery_depth = 0
+    content = main_team.get_members_system_message_content()
+    assert "Main Agent" in content
+    assert "Sub Team" in content
+    assert "Sub Agent" in content  # Should include subteam members
+    
+    # Test depth limit of 1 (no subteam traversal)
+    main_team.member_discovery_depth = 1
+    content = main_team.get_members_system_message_content()
+    assert "Main Agent" in content
+    assert "Sub Team" in content
+    assert "Sub Agent" not in content  # Should NOT include subteam members
+    
+    # Test unlimited with -1
+    main_team.member_discovery_depth = -1
+    content = main_team.get_members_system_message_content()
+    assert "Main Agent" in content
+    assert "Sub Team" in content
+    assert "Sub Agent" in content  # Should include subteam members
